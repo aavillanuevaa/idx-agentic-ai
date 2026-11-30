@@ -18,3 +18,5 @@ node_modules/
 
 # Handbook and reference docs are marked Confidential by IDX — keep local only.
 *.pdf
+
+state/
