@@ -138,7 +138,7 @@ sequenceDiagram
 | Per-user session memory (filters, last results, last intent, pending email) | `state/search_sessions.json`, expires after 2 hours idle | No (holds phone numbers) |
 | Email audit log (time, draft id, recipient, subject, outcome; no body or credentials) | `state/email_log.jsonl` | No |
 | API keys, MySQL and email credentials | `.env` (template: `.env.example`) | No |
-| OpenClaw routing rule and skill on/off settings | `~/.openclaw/workspace/AGENTS.md`, `~/.openclaw/openclaw.json` | No (outside the repo) |
+| OpenClaw routing rule and skill on/off settings | `~/.openclaw/workspace/AGENTS.md`, `~/.openclaw/openclaw.json` | A copy is: [openclaw-setup/](../openclaw-setup/README.md) |
 
 Every skill call is a fresh Python process, so session memory is stored in a JSON file
 instead of the in-memory `Map` shown in the handbook.

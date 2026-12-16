@@ -1,0 +1,13 @@
+// Apply with:  openclaw config patch --file openclaw-setup\cost-settings.json5
+// See README.md in this folder for why each setting matters.
+{
+  agents: {
+    defaults: {
+      heartbeat: { every: "0m" },                              // no background heartbeat runs
+      model: { fallbacks: ["google/gemini-flash-latest"] },    // never fall back to Pro
+    },
+  },
+  session: {
+    reset: { mode: "idle", idleMinutes: 30 },                  // fresh chat after 30 idle minutes
+  },
+}
