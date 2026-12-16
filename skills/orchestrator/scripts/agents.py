@@ -162,6 +162,12 @@ ADDRESS_RE = re.compile(
     r"Circle|Cir|Terrace|Ter|Parkway|Pkwy|Trail|Highway|Hwy))\b\.?", re.IGNORECASE)
 LISTING_ID_RE = re.compile(r"\b(1\d{9})\b")
 RANK_RE = re.compile(r"#\s*\d+|\bnumber\s+\d+\b|\b(?:first|second|third|fourth|fifth)\b", re.IGNORECASE)
+# "more like 2", "similar to the 3rd", "is 4 overpriced": a bare result number, but not
+# "like 3 beds" / "like 2 million" / "like 900k".
+BARE_RANK_RE = re.compile(
+    r"\b(?:like|to|than|is|about)\s+(?:the\s+|no\.?\s*)?(\d{1,2})(?:st|nd|rd|th)?\b"
+    r"(?!\s*(?:\+|beds?|bedrooms?|br|bd|baths?|bathrooms?|ba|k|m|mil|million|thousand|sq|square|%|,\d|\.\d))",
+    re.IGNORECASE)
 
 
 def recommend_args(message: str) -> list[str]:
@@ -171,6 +177,8 @@ def recommend_args(message: str) -> list[str]:
         return ["--address", m.group(1)]
     if RANK_RE.search(message):
         return [message]
+    if (m := BARE_RANK_RE.search(message)) and 1 <= int(m.group(1)) <= 50:
+        return ["--rank", m.group(1)]
     # Handbook: recommendationAgent(session.lastResults?.[0]) — default to the top result.
     return ["--rank", "1"]
 

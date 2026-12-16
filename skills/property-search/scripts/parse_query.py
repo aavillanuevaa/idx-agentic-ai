@@ -43,7 +43,7 @@ AMOUNT = r"\$?\s?([\d,]*\.?\d+)\s*(k|m|mil|million|thousand)?\b"
 # "in Irvine", ending at a keyword, punctuation, or end of text.
 CITY_STOP = (
     r"(?=\s+(?:under|below|with|without|at|for|that|which|and|priced|between|"
-    r"less|up|max|no|near|around|over|from)\b|\s*[,.?!]|\s*$)"
+    r"less|up|max|no|near|around|over|from|any|only)\b|\s*[,.?!]|\s*$)"
 )
 CITY_RE = re.compile(r"\bin\s+([A-Za-z][A-Za-z\s.'-]*?)" + CITY_STOP, re.IGNORECASE)
 CITY_SWITCH_RE = re.compile(

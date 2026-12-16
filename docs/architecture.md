@@ -160,7 +160,8 @@ instead of the in-memory `Map` shown in the handbook.
 ## 8. Current status
 
 - Weeks 2–9 are built and covered by offline test suites in each skill's `scripts/` folder.
-- The listing embedding index (`data/embeddings/`) has not been built yet. Until it is,
-  semantic search uses FULLTEXT keyword matching and recommendations use only the
-  structured part of the score.
+- The listing embedding index (`data/embeddings/`) covers the active listings in
+  Pasadena and Irvine (1,039 listings). In other cities, semantic search falls back to
+  FULLTEXT keyword matching and recommendations use only the structured part of the score.
+  Run `build_index.py --cities "<City>"` to add a city.
 - Not built yet: approved email sending and the weekly market report (Week 11).

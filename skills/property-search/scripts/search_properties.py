@@ -141,6 +141,10 @@ def main() -> None:
 
     total = count_active_listings(filters)
     results = search_active_listings(filters, page=page, limit=args.limit, sort=sort)
+    # Once the user has seen listings without a budget (e.g. a mixed question, which skips
+    # questions), don't interrupt a later refinement like "only 3+ beds" to ask for one.
+    if results and not filters.get("maxPrice") and "maxPrice" not in asked:
+        asked.append("maxPrice")
     first = (page - 1) * args.limit + 1 if results else 0
     last = first + len(results) - 1 if results else 0
 

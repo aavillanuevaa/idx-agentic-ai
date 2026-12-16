@@ -82,6 +82,18 @@ def listing_card(l: dict, rank: int | None = None) -> str:
     return "\n".join([head, line2] + ([" · ".join(extras)] if extras else []))
 
 
+RELAX_PHRASES = [
+    ("maxPrice", "a higher budget"),
+    ("beds", "fewer bedrooms"),
+    ("type", "any property type"),
+    ("baths", "fewer bathrooms"),
+    ("sqft", "a smaller size"),
+    ("pool", "dropping the pool"),
+    ("hasView", "dropping the view"),
+    ("maxHoa", "a higher HOA limit"),
+]
+
+
 def format_search(data: dict) -> str:
     if data.get("status") == "need_info":
         return data.get("question") or "Can you tell me a bit more about what you're looking for?"
@@ -89,8 +101,12 @@ def format_search(data: dict) -> str:
     lines = [f"🏠 *{_filters_line(data.get('filters') or {})}*"]
     if not results:
         lines.append("No active listings match that search right now.")
-        if data.get("suggestions"):
-            lines.append(f"_Try: {data['suggestions'][0]}_")
+        # The skill's `suggestions` are written for the agent ("Ask whether they want..."),
+        # so build a user-facing hint from the active filters instead.
+        filters = data.get("filters") or {}
+        relax = [phrase for key, phrase in RELAX_PHRASES if filters.get(key)]
+        if relax:
+            lines.append(f"_Try {' or '.join(relax[:2])}._")
         return "\n".join(lines)
     lines.append(f"Showing {data.get('showing')} of {data.get('totalMatches')} matches.")
     lines += ["", "\n\n".join(listing_card(l, i) for i, l in enumerate(results, 1))]

@@ -233,6 +233,14 @@ class TestAgentParameters(unittest.TestCase):
         self.assertEqual(ag.recommend_args("similar to listing 1188109625"), ["--listing-id", "1188109625"])
         # handbook: recommendationAgent(session.lastResults?.[0])
         self.assertEqual(ag.recommend_args("show me similar homes"), ["--rank", "1"])
+        # a bare result number (WhatsApp users often skip the "#")
+        self.assertEqual(ag.recommend_args("more like 2"), ["--rank", "2"])
+        self.assertEqual(ag.recommend_args("anything similar to the 3rd?"), ["--rank", "3"])
+        self.assertEqual(ag.recommend_args("is 4 overpriced?"), ["--rank", "4"])
+        # ...but not bedroom counts or prices
+        self.assertEqual(ag.recommend_args("more like 3 beds"), ["--rank", "1"])
+        self.assertEqual(ag.recommend_args("something like 2 million"), ["--rank", "1"])
+        self.assertEqual(ag.recommend_args("similar to 900k"), ["--rank", "1"])
 
 
 # ------------------------------------------------------------------ 3. routing (single intent)
@@ -268,6 +276,16 @@ class TestRouting(unittest.TestCase):
         self.assertNotIn("[1]", out["reply"])
         self.assertIn("_Sources: Real Estate Data Analyst Primer_", out["reply"])
         self.assertNotIn("Trestle", out["reply"])        # passage [3] was not cited
+
+    def test_no_results_hint_is_for_the_user_not_the_agent(self):
+        reply = fmt.format_search({
+            "status": "results", "results": [], "totalMatches": 0,
+            "filters": {"city": "Pasadena", "maxPrice": 400000, "beds": 3},
+            "suggestions": ["Ask whether they want a condo, townhouse, or single family home."],
+        })
+        self.assertIn("No active listings match", reply)
+        self.assertIn("_Try a higher budget or fewer bedrooms._", reply)
+        self.assertNotIn("Ask whether", reply)
 
     def test_unknown_gets_fallback_without_calling_agents(self):
         out, runner, _ = run("thanks!")

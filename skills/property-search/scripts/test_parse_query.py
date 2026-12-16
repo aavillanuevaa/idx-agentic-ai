@@ -28,6 +28,12 @@ class TestParsePropertyQuery(unittest.TestCase):
         self.assertEqual(r["city"], "Newport Beach")
         self.assertEqual(r["hasView"], "True")
 
+    def test_city_stops_before_any_or_only(self):
+        r = parse_property_query("3+ bed homes in Pasadena any price")
+        self.assertEqual(r["city"], "Pasadena")
+        self.assertIn("maxPrice", r["clear"])
+        self.assertEqual(parse_property_query("homes in Irvine only condos")["city"], "Irvine")
+
     def test_price_k_suffix(self):
         r = parse_property_query("townhomes in Irvine under 800k")
         self.assertEqual(r["maxPrice"], 800_000)

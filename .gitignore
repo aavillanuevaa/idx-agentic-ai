@@ -20,3 +20,5 @@ node_modules/
 *.pdf
 
 state/
+# Listing embedding index — rebuild with skills/semantic-search/scripts/build_index.py
+data/embeddings/
