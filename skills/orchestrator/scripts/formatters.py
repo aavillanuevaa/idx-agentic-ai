@@ -265,11 +265,27 @@ def format_email(data: dict) -> str:
     preview = d.get("body", "")
     if len(preview) > 900:
         preview = preview[:900].rsplit("\n", 1)[0] + "\n…"
-    lines = ["✉️ *Email draft — not sent*",
-             f"*To:* {d.get('to') or '(no recipient yet — who should it go to?)'}",
-             f"*Subject:* {d.get('subject')}", "", preview, "",
-             "_This is a draft only. Nothing is sent without your explicit approval._"]
+    if d.get("to"):
+        footer = ("_Draft only, nothing has been sent._\n"
+                  "Reply *approve* to send it, or *cancel* to discard it (valid for 30 minutes).")
+    else:
+        footer = ("_Draft only, nothing has been sent._\n"
+                  "Who should it go to? Ask again with an address, e.g. _\"email these to you@example.com\"_.")
+    lines = [f"✉️ *Email draft — not sent*" + (f" (#{d['id']})" if d.get("id") else ""),
+             f"*To:* {d.get('to') or '(no recipient yet)'}",
+             f"*Subject:* {d.get('subject')}", "", preview, "", footer]
     return "\n".join(lines)
+
+
+SEND_ICONS = {"sent": "✅", "cancelled": "🗑️", "failed": "⚠️", "not_configured": "⚠️",
+              "invalid_draft": "⚠️", "expired": "⌛", "no_draft": "✉️", "not_approved": "✉️"}
+
+
+def format_email_send(data: dict) -> str:
+    status = data.get("status")
+    if status == "sent":
+        return f"✅ *Email sent* to {data.get('to')}\n*Subject:* {data.get('subject')}"
+    return f"{SEND_ICONS.get(status, '✉️')} {data.get('message') or 'Nothing was sent.'}"
 
 
 # ------------------------------------------------------------------ combine
@@ -281,11 +297,13 @@ FORMATTERS = {
     "recommendationAgent": format_recommend,
     "ragAgent": format_knowledge,
     "emailDraftAgent": format_email,
+    "emailSendAgent": format_email_send,
 }
 LABELS = {
     "propertySearchAgent": "listings", "semanticSearchAgent": "listings",
     "marketStatsAgent": "market stats", "recommendationAgent": "recommendations",
     "ragAgent": "that definition", "emailDraftAgent": "the email draft",
+    "emailSendAgent": "the email (nothing was sent)",
 }
 GREETING_REPLY = ("👋 Hi! I'm your IDX real estate assistant. I can:\n"
                   "• find homes — _\"3 bed homes in Irvine under $1.2M\"_\n"

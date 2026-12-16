@@ -17,6 +17,8 @@ Prints one JSON object:
 Execution plan
     phase 1 (parallel): propertySearch | semanticSearch, marketStats, recommendation, rag
     phase 2 (after):    emailDraft — it summarises whatever phase 1 produced
+    Week 11: a message that is only "approve" / "send it" / "cancel" skips all of the above and
+    goes to emailSend, which sends (or discards) the pending draft. Nothing else ever sends.
 """
 import argparse
 import json
@@ -115,6 +117,21 @@ def orchestrate(message: str, user_id: str = "default", runner=None,
     save_session = save_session or session_store.update_session
     t0 = time.perf_counter()
 
+    # Week 11: a message that is ONLY "approve" / "send it" / "cancel" decides the pending email
+    # draft. Approval inside a longer request ("find homes and send it") never reaches here.
+    if ag.is_email_decision(message):
+        out = {"sessionId": user_id, "intent": "email_send", "intents": ["email_send"],
+               "classifier": "rules", "searchMode": None,
+               "plan": [{"intent": "email_send", "agent": "emailSendAgent", "phase": 1}],
+               "agents": ["emailSendAgent"]}
+        if dry_run:
+            return out
+        result = ag.email_send_agent(message, user_id, runner)
+        out["reply"] = format_combined_response([result])
+        out["results"] = {result["agent"]: result.get("data") if result.get("ok") else {"error": result.get("error")}}
+        out["timingsMs"] = {result["agent"]: result["ms"], "total": round((time.perf_counter() - t0) * 1000)}
+        return out
+
     sess = load_session(user_id)
     context = _context(sess)
     classification = classify_intent(message, context)
@@ -167,12 +184,22 @@ def orchestrate(message: str, user_id: str = "default", runner=None,
     return out
 
 
+def normalize_session_id(session_id: str) -> str:
+    """'+1 (850) 543-4769', '+18505434769' and '18505434769' are the same WhatsApp sender.
+    The OpenClaw agent passes the number inconsistently, which would split one person's
+    memory (filters, last results, pending email) across several sessions."""
+    sid = (session_id or "").strip() or "default"
+    digits = re.sub(r"[\s()+.-]", "", sid)
+    return digits if re.fullmatch(r"\d{7,15}", digits) else sid
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("message")
     ap.add_argument("--session", default="default")
     ap.add_argument("--dry-run", action="store_true", help="classify and plan only")
     args = ap.parse_args()
+    args.session = normalize_session_id(args.session)
     try:
         out = orchestrate(args.message, args.session, dry_run=args.dry_run)
     except Exception as e:   # handbook onWhatsAppMessage: never leave the user without a reply

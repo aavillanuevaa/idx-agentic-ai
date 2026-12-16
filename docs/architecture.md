@@ -13,6 +13,7 @@ flowchart TD
     RT -->|AGENTS.md routing rule:<br/>every real estate message| ORC
 
     subgraph ORCH [orchestrator skill: single entry point]
+        ORC -->|whole message is<br/>approve / cancel| SEND[emailSendAgent<br/>email_send.py]
         ORC[orchestrate.py] --> INT[intent.py<br/>classify each clause:<br/>search, market, recommend,<br/>knowledge, email, mixed]
         INT --> PLAN[plan: phase 1 in parallel,<br/>phase 2 email last]
         PLAN --> FMT[formatters.py<br/>one WhatsApp reply]
@@ -28,6 +29,9 @@ flowchart TD
     RC[recommendationAgent<br/>recommendations]
     RAG[ragAgent<br/>rag]
     EM[emailDraftAgent<br/>email-draft: draft only]
+    SEND -->|only an approved draft| GM[Gmail SMTP]
+    SEND --> SES
+    SEND --> FMT
 
     PS --> RP[(rets_property<br/>active listings)]
     SS --> RP
@@ -87,7 +91,8 @@ Both MLS tables are in the local MySQL schema `idx_exchange`. Credentials come f
 | marketStatsAgent | `skills/market-stats` | 5 | `california_sold` (+ `rets_property` for inventory) | Median and average close price, price per sq ft, days on market, list-to-close ratio, monthly trend, and active inventory compared with sales. |
 | recommendationAgent | `skills/recommendations` | 7 | `rets_property` + `california_sold` | Hybrid score: 60 points structured similarity (price, beds, city, sq ft) and 40 points embedding similarity. Validates each price against comparable sales from the 6 months before the newest sale in the data. |
 | ragAgent | `skills/rag` | 8 | `data/rag` index | Hybrid retrieval (Gemini embeddings + BM25, merged by reciprocal rank fusion) over the primer, Trestle field definitions, the handbook schema reference, a schema dump from the live database and the Week 5 market summaries. Gemini then writes an answer from the retrieved text only. |
-| emailDraftAgent | `skills/email-draft` | 9 (11 adds sending) | session `lastResults` / phase 1 output | Builds an email draft marked `pending_approval`. It never sends. |
+| emailDraftAgent | `skills/email-draft` | 9, 11 | session `lastResults` / phase 1 output | Builds an email draft marked `pending_approval` and stores it in the session. It never sends. A request for a *weekly* or *market report* uses the weekly market report template (headline numbers, last four months, signals from `california_sold`). |
+| emailSendAgent | `skills/email-draft` (`email_send.py`) | 11 | the session's pending draft | Sends the pending draft through Gmail only when the user's whole message is an explicit approval ("approve", "send it"); "cancel" discards it. Each draft is sent at most once and expires after 30 minutes. |
 
 ## 4. Example: a mixed-intent message
 
@@ -131,6 +136,7 @@ sequenceDiagram
 | Listing embeddings (semantic search, recommendations) | `data/embeddings/` (built by `build_index.py`) | No |
 | RAG index and generated sources | `data/rag/` (built by `build_rag_index.py`) | Yes |
 | Per-user session memory (filters, last results, last intent, pending email) | `state/search_sessions.json`, expires after 2 hours idle | No (holds phone numbers) |
+| Email audit log (time, draft id, recipient, subject, outcome; no body or credentials) | `state/email_log.jsonl` | No |
 | API keys, MySQL and email credentials | `.env` (template: `.env.example`) | No |
 | OpenClaw routing rule and skill on/off settings | `~/.openclaw/workspace/AGENTS.md`, `~/.openclaw/openclaw.json` | No (outside the repo) |
 
@@ -142,7 +148,12 @@ instead of the in-memory `Map` shown in the handbook.
 - All SQL uses `%s` parameters. User text is never concatenated into a query.
 - Result sets are capped: at most 50 rows per query, 5 listing cards per WhatsApp
   reply and 10 listings per email. Nothing exports the MLS datasets.
-- Email is draft-only. Sending will require an explicit human approval (Week 11).
+- Email is draft-then-approve. A draft is sent only when the user's whole next message
+  approves it, at most once, within 30 minutes, to one validated recipient. Approval
+  inside a longer request ("find homes and send it") only drafts. SMTP errors are
+  redacted, and every attempt is logged without the body or credentials.
+- `skills/email-draft/scripts/test_email_safety.py` is the safety guardrail test suite
+  for these rules and the 50-row cap.
 - Secrets are read from `.env` and never printed or logged.
 - The OpenClaw agent must send the orchestrator's reply as-is and must not answer
   real estate questions from its own knowledge or from web search.
@@ -164,4 +175,5 @@ instead of the in-memory `Map` shown in the handbook.
   Pasadena and Irvine (1,039 listings). In other cities, semantic search falls back to
   FULLTEXT keyword matching and recommendations use only the structured part of the score.
   Run `build_index.py --cities "<City>"` to add a city.
-- Not built yet: approved email sending and the weekly market report (Week 11).
+- Week 11 (approve-then-send email, weekly market report template, safety test suite)
+  is built and tested offline. Scheduled weekly sending and new-listing alerts are not built.

@@ -10,6 +10,7 @@ and two agents can run truly in parallel.
     recommendationAgent   skills/recommendations/scripts/recommend.py           (+ sold comps)
     ragAgent              skills/rag/scripts/rag_answer.py                      (indexed docs)
     emailDraftAgent       skills/email-draft/scripts/email_draft.py             (draft only)
+    emailSendAgent        skills/email-draft/scripts/email_send.py              (sends ONLY an approved draft)
 
 Every agent returns {"agent", "ok", "data" | "error", "ms"}. The runner is injectable so
 the test suite can replace the subprocesses with fakes.
@@ -25,7 +26,9 @@ from typing import Callable
 
 SKILLS_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS_DIR / "property-search" / "scripts"))
+sys.path.insert(0, str(SKILLS_DIR / "email-draft" / "scripts"))
 from parse_query import _find_city  # noqa: E402
+from email_send import is_approval, is_cancel  # noqa: E402
 
 SCRIPTS = {
     "propertySearchAgent": SKILLS_DIR / "property-search" / "scripts" / "search_properties.py",
@@ -34,6 +37,7 @@ SCRIPTS = {
     "recommendationAgent": SKILLS_DIR / "recommendations" / "scripts" / "recommend.py",
     "ragAgent": SKILLS_DIR / "rag" / "scripts" / "rag_answer.py",
     "emailDraftAgent": SKILLS_DIR / "email-draft" / "scripts" / "email_draft.py",
+    "emailSendAgent": SKILLS_DIR / "email-draft" / "scripts" / "email_send.py",
 }
 AGENT_TIMEOUT_S = int(os.environ.get("ORCH_AGENT_TIMEOUT", "150"))
 WHATSAPP_LIMIT = 5      # listings per reply
@@ -223,3 +227,13 @@ def email_draft_agent(message: str, session_id: str, runner: Runner,
         argv.append("--stdin")
         stdin_text = json.dumps({"listings": listings, "market": market}, default=str)
     return call("emailDraftAgent", argv, runner, stdin_text)
+
+
+def is_email_decision(message: str) -> bool:
+    """True only when the WHOLE message approves or cancels the pending email draft."""
+    return is_approval(message) or is_cancel(message)
+
+
+def email_send_agent(message: str, session_id: str, runner: Runner) -> dict:
+    """Week 11: send (or discard) the pending draft. email_send.py re-checks the approval itself."""
+    return call("emailSendAgent", [message, "--session", session_id], runner)

@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: The single entry point for EVERY real estate message — home searches and follow-ups, market stats and trends, similar homes / price checks, definitions of real estate terms and MLS fields, and email drafts. Routes the message to the right agent(s), runs mixed questions in parallel, and returns one finished WhatsApp reply.
+description: The single entry point for EVERY real estate message — home searches and follow-ups, market stats and trends, similar homes / price checks, definitions of real estate terms and MLS fields, and emails (draft, then send only after the user approves). Routes the message to the right agent(s), runs mixed questions in parallel, and returns one finished WhatsApp reply.
 metadata:
   {
     "openclaw":
@@ -41,8 +41,10 @@ answer from your own knowledge.
   and wait for the answer.
 - If the output can't be parsed or the command fails, reply:
   "Sorry, I hit an issue. Please try again."
-- An email draft in `reply` is **never sent**. If the user says "send it" /
-  "approve", tell them sending isn't switched on yet. Never send email yourself.
+- An email draft in `reply` is **not sent**. When the user replies "approve",
+  "send it" or "cancel", pass that message to this script like any other message:
+  it sends (or discards) the pending draft only on an explicit approval.
+  Never send email yourself, and never say "approve" on the user's behalf.
 
 ## What it routes (for reference)
 
@@ -52,7 +54,8 @@ answer from your own knowledge.
 | market     | marketStatsAgent                       | "Are prices rising in Pasadena?", "Compare Irvine and Pasadena" |
 | recommend  | recommendationAgent                    | "more like #2", "is #3 overpriced?" |
 | knowledge  | ragAgent                               | "What does DOM mean?", "What columns are in california_sold?" |
-| email      | emailDraftAgent (draft only)           | "email me these listings at me@example.com" |
+| email      | emailDraftAgent (draft only)           | "email me these listings at me@example.com", "email me the weekly market report for Pasadena at me@example.com" |
+| email_send | emailSendAgent (whole message only)    | "approve", "send it", "cancel" |
 | mixed      | several of the above (in parallel)     | "Find me affordable homes in Pasadena and tell me whether prices are rising." |
 
 ## Maintainers

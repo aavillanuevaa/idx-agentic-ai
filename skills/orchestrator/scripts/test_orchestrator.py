@@ -27,7 +27,7 @@ import agents as ag  # noqa: E402
 import formatters as fmt  # noqa: E402
 from email_draft import build_draft  # noqa: E402
 from intent import classify_intent  # noqa: E402
-from orchestrate import orchestrate, plan  # noqa: E402
+from orchestrate import normalize_session_id, orchestrate, plan  # noqa: E402
 
 LIVE = os.environ.get("ORCH_LIVE") == "1"
 
@@ -358,6 +358,13 @@ class TestMixedIntent(unittest.TestCase):
         self.assertIn("1115 Cordova Street 123", out["reply"])
         self.assertIn("couldn't get market stats", out["reply"])
         self.assertIn("error", out["results"]["marketStatsAgent"])
+
+    def test_session_id_is_one_per_phone_number(self):
+        for sid in ("+18505434769", "18505434769", "+1 (850) 543-4769", " 1-850-543-4769 "):
+            self.assertEqual(normalize_session_id(sid), "18505434769", sid)
+        self.assertEqual(normalize_session_id("default"), "default")
+        self.assertEqual(normalize_session_id(""), "default")
+        self.assertEqual(normalize_session_id("test-e2e-1216"), "test-e2e-1216")
 
     def test_plan_phases(self):
         c = classify_intent("Find 3 bed homes in Irvine and email them to me")
