@@ -7,51 +7,30 @@ is kept up to date as later weeks add agents.
 ## 1. End-to-end workflow
 
 ```mermaid
+%%{init: {"themeVariables": {"fontFamily": "monospace"}, "flowchart": {"padding": 30}}}%%
 flowchart TD
-    U([User on WhatsApp]) -->|message| WA[WhatsApp channel<br/>OpenClaw, linked by QR code]
-    WA --> RT[OpenClaw runtime<br/>agent model: Gemini Flash-Lite]
-    RT -->|AGENTS.md routing rule:<br/>every real estate message| ORC
+    U[User on WhatsApp] --> OC[OpenClaw<br/>WhatsApp channel + Gemini Flash-Lite]
+    OC --> ORC[Orchestrator<br/>single entry point]
+    ORC --> INT[Intent Classifier<br/>rules first, Gemini fallback]
 
-    subgraph ORCH [orchestrator skill: single entry point]
-        ORC -->|whole message is<br/>approve / cancel| SEND[emailSendAgent<br/>email_send.py]
-        ORC[orchestrate.py] --> INT[intent.py<br/>classify each clause:<br/>search, market, recommend,<br/>knowledge, email, mixed]
-        INT --> PLAN[plan: phase 1 in parallel,<br/>phase 2 email last]
-        PLAN --> FMT[formatters.py<br/>one WhatsApp reply]
-    end
+    INT --> PS[Property Search]
+    INT --> SS[Semantic Search]
+    INT --> MS[Market Stats]
+    INT --> RC[Recommendations]
+    INT --> RAG[RAG]
+    INT --> EM[Email<br/>draft, approve, send]
 
-    PLAN --> PS & SS & MS & RC & RAG
-    PS & SS & MS & RC & RAG --> EM
-    PS & SS & MS & RC & RAG & EM --> FMT
+    PS --> TOOLS
+    SS --> TOOLS
+    MS --> TOOLS
+    RC --> TOOLS
+    RAG --> TOOLS
+    EM --> TOOLS
 
-    PS[propertySearchAgent<br/>property-search]
-    SS[semanticSearchAgent<br/>semantic-search]
-    MS[marketStatsAgent<br/>market-stats]
-    RC[recommendationAgent<br/>recommendations]
-    RAG[ragAgent<br/>rag]
-    EM[emailDraftAgent<br/>email-draft: draft only]
-    SEND -->|only an approved draft| GM[Gmail SMTP]
-    SEND --> SES
-    SEND --> FMT
-
-    PS --> RP[(rets_property<br/>active listings)]
-    SS --> RP
-    SS --> LV[(listing embeddings<br/>data/embeddings)]
-    RC --> RP
-    RC --> LV
-    RC --> CS[(california_sold<br/>sold comps)]
-    MS --> CS
-    MS --> RP
-    RAG --> DV[(RAG index<br/>data/rag)]
-
-    PS & SS & RC & EM <--> SES[(session memory<br/>state/search_sessions.json)]
-    ORC <--> SES
-
-    SS & RC & RAG -.->|embeddings / answer text| GEM[Gemini API]
-    INT -.->|only if no rule matches| GEM
-
-    FMT -->|reply JSON| RT
-    RT -->|sends reply as-is| WA
-    WA --> U
+    TOOLS[Tool Execution<br/>MySQL MLS tables · embeddings ·<br/>RAG index · Gmail]
+    TOOLS --> MEM[Memory Update<br/>session state, 2 h idle expiry]
+    MEM --> FMT[Formatter<br/>one WhatsApp reply]
+    FMT --> R[Reply to user on WhatsApp]
 ```
 
 Both MLS tables are in the local MySQL schema `idx_exchange`. Credentials come from
